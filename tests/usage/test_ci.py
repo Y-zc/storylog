@@ -179,7 +179,10 @@ def test_the_catalog_hook_rewrites_a_stale_catalog(tmp_path: Path) -> None:
 def test_the_action_annotates_findings(tmp_path: Path) -> None:
     [step] = ACTION["runs"]["steps"]
     script = step["run"]
-    env = {"STORYLOG_COMMAND": f"{shlex.quote(Path(sys.executable).as_posix())} -m storylog", "STORYLOG_ARGS": ""}
+    env = {
+        "STORYLOG_COMMAND": f"{shlex.quote(Path(sys.executable).as_posix())} -m storylog",
+        "STORYLOG_ARGS": "",
+    }
 
     good = run(script, project(tmp_path / "good", "shop", "shop.telemetry"), env)
     assert good.returncode == 0, good.stdout + good.stderr
