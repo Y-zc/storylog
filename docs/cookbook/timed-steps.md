@@ -2,7 +2,7 @@
 
 For a step that takes long enough to matter (an export, a report, a migration), log when it starts and how it ends, and put the duration on the outcome.
 
-The code uses these imports:
+The pattern ships with storylog, in `storylog.patterns.timed_step`. This recipe times an export. The code uses these imports:
 
 ```python
 --8<-- "tests/usage/test_recipe_timed_steps.py:imports"
@@ -14,13 +14,13 @@ The code uses these imports:
 --8<-- "tests/usage/test_recipe_timed_steps.py:events"
 ```
 
-`export.started` makes running exports visible: a start without an outcome is an export still running, or one that died without a word. Both outcomes carry `duration_ms`, including the failure, because how long a step ran before it failed is often the clue.
+- **`StepStarted`** is INFO and a step. It makes running exports visible: a start without an outcome is an export still running, or one that died without a word.
+- **`StepCompleted`** (INFO) and **`StepFailed`** (ERROR) are milestones. Both carry `duration_ms`, including the failure, because how long a step ran before it failed is often the clue.
+- **`timed_step_rules`** says the story opens with the start and ends exactly once, completed or failed.
 
 ## A stopwatch
 
-```python
---8<-- "tests/usage/test_recipe_timed_steps.py:stopwatch"
-```
+`stopwatch()` is a context manager that yields a function returning the milliseconds since the block started. It reads `time.perf_counter`, a monotonic clock; tests pass a fake one.
 
 ## Code
 

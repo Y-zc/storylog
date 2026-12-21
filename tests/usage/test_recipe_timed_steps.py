@@ -5,15 +5,21 @@ from __future__ import annotations
 # --8<-- [start:imports]
 import logging
 import time
-from collections.abc import Callable, Generator
-from contextlib import contextmanager
+from collections.abc import Callable
 from typing import Annotated
 
 import pytest
 
-from storylog import Dimension, Event, Granularity, get_logger
-from storylog.flows import Flow, exactly_one, init
-from storylog.patterns.retry import ErrorType, error_type_of
+from storylog import Dimension, get_logger
+from storylog.flows import Flow
+from storylog.patterns.retry import error_type_of
+from storylog.patterns.timed_step import (
+    StepCompleted,
+    StepFailed,
+    StepStarted,
+    stopwatch,
+    timed_step_rules,
+)
 from storylog.testing import CapturedEvents
 
 # --8<-- [end:imports]
@@ -21,48 +27,35 @@ from storylog.testing import CapturedEvents
 # --8<-- [start:events]
 ExportId = Annotated[str, Dimension("export_id", object_type="export", high_cardinality=True)]
 ExportFormat = Annotated[str, Dimension("export_format", description="csv, xlsx or pdf")]
-DurationMs = Annotated[
-    int, Dimension("duration_ms", description="Wall time of the step, measured on one machine")
-]
 
 
-class ExportStarted(Event, name="export.started"):
+class ExportStarted(StepStarted, name="export.started"):
+    """INFO and STEP, inherited."""
+
     export_id: ExportId
     export_format: ExportFormat
 
 
-class ExportCompleted(Event, name="export.completed", granularity=Granularity.MILESTONE):
+class ExportCompleted(StepCompleted, name="export.completed"):
+    """INFO and MILESTONE, inherited. Fields: duration_ms, and the case."""
+
     export_id: ExportId
     export_format: ExportFormat
-    duration_ms: DurationMs
 
 
-class ExportFailed(
-    Event, name="export.failed", level=logging.ERROR, granularity=Granularity.MILESTONE
-):
+class ExportFailed(StepFailed, name="export.failed"):
+    """ERROR and MILESTONE, inherited. Fields: duration_ms, error_type, and the case."""
+
     export_id: ExportId
     export_format: ExportFormat
-    duration_ms: DurationMs
-    error_type: ErrorType
 
 
 export = Flow(
     "export",
     case=ExportId,
-    rules=(init(ExportStarted), exactly_one(ExportCompleted, ExportFailed)),
+    rules=timed_step_rules(ExportStarted, completed=ExportCompleted, failed=ExportFailed),
 )
 # --8<-- [end:events]
-
-
-# --8<-- [start:stopwatch]
-@contextmanager
-def stopwatch(clock: Callable[[], float] = time.perf_counter) -> Generator[Callable[[], int]]:
-    """Yields a function that returns the milliseconds since the block started."""
-    start = clock()
-    yield lambda: round((clock() - start) * 1000)
-
-
-# --8<-- [end:stopwatch]
 
 
 # --8<-- [start:code]

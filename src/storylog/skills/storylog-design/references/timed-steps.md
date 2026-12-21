@@ -4,20 +4,26 @@
 
 For a step that takes long enough to matter (an export, a report, a migration), log when it starts and how it ends, and put the duration on the outcome.
 
-The code uses these imports:
+The pattern ships with storylog, in `storylog.patterns.timed_step`. This recipe times an export. The code uses these imports:
 
 ```python
 import logging
 import time
-from collections.abc import Callable, Generator
-from contextlib import contextmanager
+from collections.abc import Callable
 from typing import Annotated
 
 import pytest
 
-from storylog import Dimension, Event, Granularity, get_logger
-from storylog.flows import Flow, exactly_one, init
-from storylog.patterns.retry import ErrorType, error_type_of
+from storylog import Dimension, get_logger
+from storylog.flows import Flow
+from storylog.patterns.retry import error_type_of
+from storylog.patterns.timed_step import (
+    StepCompleted,
+    StepFailed,
+    StepStarted,
+    stopwatch,
+    timed_step_rules,
+)
 from storylog.testing import CapturedEvents
 ```
 
@@ -26,49 +32,43 @@ from storylog.testing import CapturedEvents
 ```python
 ExportId = Annotated[str, Dimension("export_id", object_type="export", high_cardinality=True)]
 ExportFormat = Annotated[str, Dimension("export_format", description="csv, xlsx or pdf")]
-DurationMs = Annotated[
-    int, Dimension("duration_ms", description="Wall time of the step, measured on one machine")
-]
 
 
-class ExportStarted(Event, name="export.started"):
+class ExportStarted(StepStarted, name="export.started"):
+    """INFO and STEP, inherited."""
+
     export_id: ExportId
     export_format: ExportFormat
 
 
-class ExportCompleted(Event, name="export.completed", granularity=Granularity.MILESTONE):
+class ExportCompleted(StepCompleted, name="export.completed"):
+    """INFO and MILESTONE, inherited. Fields: duration_ms, and the case."""
+
     export_id: ExportId
     export_format: ExportFormat
-    duration_ms: DurationMs
 
 
-class ExportFailed(
-    Event, name="export.failed", level=logging.ERROR, granularity=Granularity.MILESTONE
-):
+class ExportFailed(StepFailed, name="export.failed"):
+    """ERROR and MILESTONE, inherited. Fields: duration_ms, error_type, and the case."""
+
     export_id: ExportId
     export_format: ExportFormat
-    duration_ms: DurationMs
-    error_type: ErrorType
 
 
 export = Flow(
     "export",
     case=ExportId,
-    rules=(init(ExportStarted), exactly_one(ExportCompleted, ExportFailed)),
+    rules=timed_step_rules(ExportStarted, completed=ExportCompleted, failed=ExportFailed),
 )
 ```
 
-`export.started` makes running exports visible: a start without an outcome is an export still running, or one that died without a word. Both outcomes carry `duration_ms`, including the failure, because how long a step ran before it failed is often the clue.
+- **`StepStarted`** is INFO and a step. It makes running exports visible: a start without an outcome is an export still running, or one that died without a word.
+- **`StepCompleted`** (INFO) and **`StepFailed`** (ERROR) are milestones. Both carry `duration_ms`, including the failure, because how long a step ran before it failed is often the clue.
+- **`timed_step_rules`** says the story opens with the start and ends exactly once, completed or failed.
 
 ## A stopwatch
 
-```python
-@contextmanager
-def stopwatch(clock: Callable[[], float] = time.perf_counter) -> Generator[Callable[[], int]]:
-    """Yields a function that returns the milliseconds since the block started."""
-    start = clock()
-    yield lambda: round((clock() - start) * 1000)
-```
+`stopwatch()` is a context manager that yields a function returning the milliseconds since the block started. It reads `time.perf_counter`, a monotonic clock; tests pass a fake one.
 
 ## Code
 
