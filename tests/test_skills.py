@@ -93,7 +93,7 @@ def test_the_command_line(tmp_path: Path) -> None:
     dest = tmp_path / ".claude" / "skills"
     out = io.StringIO()
     assert main(["skills", "install", "storylog-design", "--dest", str(dest)], stdout=out) == 0
-    assert out.getvalue() == f"installed {dest / 'storylog-design'}\n"
+    assert out.getvalue() == f"installed {(dest / 'storylog-design').as_posix()}\n"
     assert main(["skills", "install", "storylog-design", "--dest", str(dest)]) == 2
 
 
@@ -120,7 +120,7 @@ def test_skills_check_finds_stale_copies_and_fixes_them(tmp_path: Path) -> None:
 def test_skills_check_ignores_line_endings(tmp_path: Path) -> None:
     install_skills(tmp_path, ["storylog-adopt"])
     skill = tmp_path / "storylog-adopt" / "SKILL.md"
-    skill.write_bytes(skill.read_bytes().replace(b"\n", b"\r\n"))
+    skill.write_bytes(skill.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
     assert skill_differences(tmp_path, "storylog-adopt") == []
 
 

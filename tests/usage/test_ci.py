@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 import shlex
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -52,6 +53,25 @@ def project(tmp_path: Path, package: str, taxonomy: str, *, strict: bool = False
     return tmp_path
 
 
+def bash() -> str:
+    """The bash that runs hooks and workflow steps.
+
+    On Windows, a bare ``bash`` finds WSL's launcher in System32 before Git Bash, so
+    the tests use the bash that comes with Git, as GitHub's Windows runners do.
+    """
+    if sys.platform != "win32":
+        return "bash"
+    git = shutil.which("git")
+    if git is not None:
+        # git.exe sits in Git\cmd, Git\bin or Git\mingw64\bin; bash.exe in Git\bin.
+        for folder in Path(git).resolve().parents:
+            for candidate in (folder / "bin" / "bash.exe", folder / "usr" / "bin" / "bash.exe"):
+                if candidate.is_file():
+                    return str(candidate)
+    msg = f"these tests need Git Bash on Windows; git found at {git}"
+    raise RuntimeError(msg)
+
+
 def run(
     command: str, cwd: Path, env: dict[str, str] | None = None
 ) -> subprocess.CompletedProcess[str]:
@@ -59,7 +79,7 @@ def run(
     environment = {**os.environ, **(env or {})}
     environment["PATH"] = os.pathsep.join([str(Path(sys.executable).parent), environment["PATH"]])
     return subprocess.run(
-        ["bash", "-c", command],
+        [bash(), "-c", command],
         cwd=cwd,
         env=environment,
         capture_output=True,
@@ -159,7 +179,10 @@ def test_the_catalog_hook_rewrites_a_stale_catalog(tmp_path: Path) -> None:
 def test_the_action_annotates_findings(tmp_path: Path) -> None:
     [step] = ACTION["runs"]["steps"]
     script = step["run"]
-    env = {"STORYLOG_COMMAND": f"{shlex.quote(sys.executable)} -m storylog", "STORYLOG_ARGS": ""}
+    env = {
+        "STORYLOG_COMMAND": f"{shlex.quote(Path(sys.executable).as_posix())} -m storylog",
+        "STORYLOG_ARGS": "",
+    }
 
     good = run(script, project(tmp_path / "good", "shop", "shop.telemetry"), env)
     assert good.returncode == 0, good.stdout + good.stderr
