@@ -11,8 +11,9 @@ from collections.abc import Callable
 from typing import Annotated, ClassVar
 
 from storylog import Dimension, Event, Granularity, LogContext, bind_context, get_logger
-from storylog.flows import Flow, exactly_one
-from storylog.patterns.retry import ErrorType, error_type_of
+from storylog.flows import Flow
+from storylog.patterns.rejection import Failed, HttpRoute, Rejected, StatusCode, outcome_rules
+from storylog.patterns.retry import error_type_of
 from storylog.testing import CapturedEvents
 
 # --8<-- [end:imports]
@@ -21,8 +22,6 @@ from storylog.testing import CapturedEvents
 CorrelationId = Annotated[
     str, Dimension("correlation_id", object_type="request", high_cardinality=True)
 ]
-HttpRoute = Annotated[str, Dimension("http_route", alias="http.route")]
-StatusCode = Annotated[int, Dimension("status_code", alias="http.response.status_code")]
 
 
 class RequestContext(LogContext):
@@ -34,28 +33,24 @@ class RequestCompleted(Event, name="http.request.completed", granularity=Granula
     status_code: StatusCode
 
 
-class RequestRejected(Event, name="http.request.rejected", granularity=Granularity.MILESTONE):
-    """4xx: the client's mistake. Routine for us, so INFO."""
+class RequestRejected(Rejected, name="http.request.rejected"):
+    """4xx: the client's mistake. INFO and MILESTONE, inherited, with error_type."""
 
     http_route: HttpRoute
     status_code: StatusCode
-    error_type: ErrorType
 
 
-class RequestFailed(
-    Event, name="http.request.failed", level=logging.ERROR, granularity=Granularity.MILESTONE
-):
-    """5xx: our mistake. Someone should look, so ERROR."""
+class RequestFailed(Failed, name="http.request.failed"):
+    """5xx: our mistake. ERROR and MILESTONE, inherited, with error_type."""
 
     http_route: HttpRoute
     status_code: StatusCode
-    error_type: ErrorType
 
 
 http_request = Flow(
     "http_request",
     case=CorrelationId,
-    rules=(exactly_one(RequestCompleted, RequestRejected, RequestFailed),),
+    rules=outcome_rules(RequestCompleted, rejected=RequestRejected, failed=RequestFailed),
 )
 # --8<-- [end:events]
 
