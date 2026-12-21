@@ -2,7 +2,7 @@
 
 A batch job tells two stories at once: the batch's (started, finished, how many failed) and each item's (imported or rejected). Give events both object dimensions and declare a flow per story; the same events serve both.
 
-The code uses these imports:
+The pattern ships with storylog, in `storylog.patterns.batch`. This recipe imports rows from a file. The code uses these imports:
 
 ```python
 --8<-- "tests/usage/test_recipe_batches.py:imports"
@@ -14,9 +14,9 @@ The code uses these imports:
 --8<-- "tests/usage/test_recipe_batches.py:events"
 ```
 
-- The batch's events are milestones; `import.finished` carries the counts, so the outline alone says how the batch went.
-- An imported row is a detail: there are many, and they are routine. A rejected row is a WARNING step, with a fixed `reject_reason` code, so it survives sampling at the step tier.
-- `import_batch` has one case per batch, `import_row` one per row. A row event belongs to both.
+- **`BatchStarted` and `BatchFinished`** are milestones. The finish carries `item_count` and `failed_count`, so the outline alone says how the batch went.
+- **`ItemSucceeded`** is a detail: there are many, and they are routine. **`ItemFailed`** is a WARNING step, so it survives sampling at the step tier. Give it a fixed reason code, here `reject_reason`.
+- **`batch_rules` and `item_rules`** declare the two stories. `import_batch` has one case per batch: it opens with the start, closes with the finish, and finishes once. `import_row` has one case per row, which is imported or rejected exactly once. A row event belongs to both.
 
 ## Code
 

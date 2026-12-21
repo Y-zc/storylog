@@ -34,6 +34,7 @@ back).
 | `python -m storylog` | `audit` (plain-string calls to convert), `check` (static checks), `report` (flow conformance and variants on log files), `export` (OCEL 2.0, XES, CSV), `catalog` (a markdown page of the taxonomy, with flow diagrams), `skills` (install the agent skills), `config` (the settings in effect) |
 | Agent skills | `storylog-adopt`, `storylog-design` and `storylog-analyze` teach a coding agent to use the library; `python -m storylog skills install --dest .claude/skills` |
 | `storylog.patterns.retry` | How to log retries: abstract events, dimensions, flow rules and a stamina hook |
+| `storylog.patterns.batch` | How to log batches: abstract batch and item events, count dimensions, flow rules for the batch and each item |
 | `storylog.parse`, `storylog.export` | Logs back to typed events; OCEL 2.0, XES and PM4Py rows |
 
 ## Quick look
