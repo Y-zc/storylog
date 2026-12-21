@@ -4,5 +4,6 @@ Each pattern answers "how do I log this well?" for a situation that comes up in
 most codebases:
 
 - ``storylog.patterns.retry``: an operation that may take several attempts.
+- ``storylog.patterns.timeout``: an operation with a deadline.
 - ``storylog.patterns.timed_step``: a step that takes long enough to matter.
 """
