@@ -4,18 +4,18 @@
 
 A timeout is a failure with a clock. One attempt can time out and be retried; the whole operation can run out of time. Those are two different events: a timed-out attempt is a failed attempt like any other, and a passed deadline is an outcome.
 
-This recipe fetches a shipping quote from a carrier, with a 2 second budget for the whole operation and at most 0.8 seconds per attempt. The code uses these imports:
+The pattern ships with storylog, in `storylog.patterns.timeout`. This recipe fetches a shipping quote from a carrier, with a 2 second budget for the whole operation and at most 0.8 seconds per attempt. The code uses these imports:
 
 ```python
-import logging
 import time
 from collections.abc import Callable
 from decimal import Decimal
 from typing import Annotated, Protocol
 
 from storylog import Dimension, Event, Granularity, get_logger
-from storylog.flows import Flow, exactly_one, response
+from storylog.flows import Flow
 from storylog.patterns.retry import AttemptFailed, error_type_of
+from storylog.patterns.timeout import Deadline, ElapsedMs, TimedOut, timeout_rules
 from storylog.testing import CapturedEvents
 ```
 
@@ -23,8 +23,6 @@ from storylog.testing import CapturedEvents
 
 ```python
 QuoteId = Annotated[str, Dimension("quote_id", object_type="quote", high_cardinality=True)]
-DeadlineMs = Annotated[int, Dimension("deadline_ms", description="Budget for the whole operation")]
-ElapsedMs = Annotated[int, Dimension("elapsed_ms", description="Time spent when logged")]
 
 
 class QuoteAttemptFailed(AttemptFailed, name="shipping.quote.attempt_failed"):
@@ -36,31 +34,26 @@ class QuoteReceived(Event, name="shipping.quote.received", granularity=Granulari
     elapsed_ms: ElapsedMs
 
 
-class QuoteTimedOut(
-    Event,
-    name="shipping.quote.timed_out",
-    level=logging.WARNING,  # the caller falls back to a flat rate: degraded, not broken
-    granularity=Granularity.MILESTONE,
-):
+class QuoteTimedOut(TimedOut, name="shipping.quote.timed_out"):
+    """WARNING and MILESTONE, inherited: the caller falls back to a flat rate.
+
+    Fields: deadline_ms, elapsed_ms, and the case.
+    """
+
     quote_id: QuoteId
-    deadline_ms: DeadlineMs
-    elapsed_ms: ElapsedMs
 
 
 shipping_quote = Flow(
     "shipping_quote",
     case=QuoteId,
-    rules=(
-        response(QuoteAttemptFailed, (QuoteAttemptFailed, QuoteReceived, QuoteTimedOut)),
-        exactly_one(QuoteReceived, QuoteTimedOut),
-    ),
+    rules=timeout_rules(QuoteTimedOut, succeeded=QuoteReceived, attempt_failed=QuoteAttemptFailed),
 )
 ```
 
-- `QuoteAttemptFailed` reuses the retry pattern's `AttemptFailed`, with `error_type="TimeoutError"`, and carries its case as a field because no hook logs it.
-- `QuoteTimedOut` is a milestone, and a WARNING rather than an ERROR, because the caller can fall back to a flat rate (see Fallbacks). Choose ERROR if nothing can.
-- Both outcomes carry `elapsed_ms`, and the timeout carries the `deadline_ms` it missed, so the log answers "how close was it" without a join.
-- The rules are written by hand, because running out of time is not the same as running out of attempts.
+- **`QuoteAttemptFailed`** reuses the retry pattern's `AttemptFailed`, with `error_type="TimeoutError"`, and carries its case as a field because no hook logs it.
+- **`TimedOut`** is WARNING and a milestone, because the caller can fall back to a flat rate (see Fallbacks). Pass `level=logging.ERROR` in the subclass if nothing can take over.
+- **`deadline_ms` and `elapsed_ms`** are the pattern's dimensions. Both outcomes carry `elapsed_ms`, and the timeout carries the `deadline_ms` it missed, so the log answers "how close was it" without a join.
+- **`timeout_rules`** returns the operation's rules: every failed attempt is followed by another attempt or an outcome, and the operation ends exactly once, answered or timed out. They are not the retry rules, because running out of time is not the same as running out of attempts.
 
 ## Code
 
@@ -88,20 +81,15 @@ def fetch_quote(
     sleep: Callable[[float], None] = time.sleep,
 ) -> Decimal | None:
     """The carrier's price, or None when the deadline passes first."""
-    start = clock()
+    deadline = Deadline(DEADLINE, clock=clock)
     attempt = 0
     while True:
         attempt += 1
-        remaining = DEADLINE - (clock() - start)
         try:
-            price = carrier.quote(quote_id, timeout=min(ATTEMPT_TIMEOUT, remaining))
+            price = carrier.quote(quote_id, timeout=min(ATTEMPT_TIMEOUT, deadline.remaining()))
         except TimeoutError as error:
-            elapsed = clock() - start
-            if elapsed + RETRY_DELAY >= DEADLINE:
-                timed_out = QuoteTimedOut(
-                    quote_id=quote_id, deadline_ms=ms(DEADLINE), elapsed_ms=ms(elapsed)
-                )
-                logger.warning(timed_out)
+            if deadline.remaining() <= RETRY_DELAY:
+                logger.warning(QuoteTimedOut(quote_id=quote_id, **deadline.fields()))
                 return None
             failed = QuoteAttemptFailed(
                 quote_id=quote_id,
@@ -112,11 +100,11 @@ def fetch_quote(
             logger.info(failed)
             sleep(RETRY_DELAY)
         else:
-            logger.info(QuoteReceived(quote_id=quote_id, elapsed_ms=ms(clock() - start)))
+            logger.info(QuoteReceived(quote_id=quote_id, elapsed_ms=deadline.elapsed_ms()))
             return price
 ```
 
-The clock and the sleep are parameters, which keeps the tests instant and exact.
+`Deadline` measures the operation on a monotonic clock from the moment it is created. `remaining()` gives each attempt what is left of the budget, and `fields()` gives the `TimedOut` event its `deadline_ms` and `elapsed_ms`. The clock and the sleep are parameters, which keeps the tests instant and exact.
 
 ## Tests
 
