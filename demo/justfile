@@ -1,0 +1,37 @@
+# docflow's commands. From the storylog repository, `just demo::<recipe>` runs them too.
+
+default: check
+
+# What CI runs: the checks, then the end-to-end run.
+ci: check
+
+check: lint typecheck taxonomy test
+
+lint:
+    uv run ruff check .
+    uv run ruff format --check .
+
+fix:
+    uv run ruff check --fix .
+    uv run ruff format .
+
+typecheck:
+    uv run mypy
+    uv run pyright
+
+# Every logger call logs a known event, and the committed catalog is current.
+taxonomy:
+    uv run storylog check
+    uv run storylog catalog --check
+
+# Unit tests and the end-to-end run. `just test -m "not end_to_end"` skips the processes.
+test *args:
+    uv run pytest {{ args }}
+
+# Regenerate docs/events.md after changing the taxonomy.
+catalog:
+    uv run storylog catalog
+
+# Run the API, the worker and traffic, then report on the logs.
+run *args:
+    uv run docflow demo {{ args }}

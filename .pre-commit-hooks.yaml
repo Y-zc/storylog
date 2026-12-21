@@ -1,0 +1,47 @@
+# Hooks for projects that use storylog. They work with pre-commit and prek.
+#
+# Both hooks run the `storylog` command of the project's own environment, so they
+# always use the storylog version the project depends on: the `rev` you pin only
+# selects these definitions. Activate the environment before committing, or override
+# `entry` to go through your runner, such as `uv run storylog check`.
+#
+# `language: system` is the name both tools understand; pre-commit and prek also
+# accept its newer alias, `unsupported`.
+
+- id: storylog-check
+  name: storylog check
+  description: >-
+    Static checks of the event taxonomy and of every logger call: string messages,
+    wrong levels, unknown events, events never logged. Reads the settings from
+    storylog.toml or [tool.storylog] in pyproject.toml; pass a package and
+    --taxonomy in `args` otherwise.
+  entry: storylog check
+  language: system
+  types_or: [python, toml]
+  pass_filenames: false
+  require_serial: true
+
+- id: storylog-skills
+  name: storylog agent skills are current
+  description: >-
+    Fails when the storylog agent skills installed in the project differ from the
+    ones of the installed storylog, and replaces them, like a formatter. Runs when
+    dependencies, the settings or the skills change. The folder is dest in the
+    [skills] settings, else .agents/skills; `args: [--dest, .claude/skills]` also works.
+  entry: storylog skills check --fix
+  language: system
+  files: (^|/)(pyproject\.toml|storylog\.toml|uv\.lock|poetry\.lock|pdm\.lock|requirements[^/]*\.txt)$|^\.(agents|claude)/skills/storylog-
+  pass_filenames: false
+  require_serial: true
+
+- id: storylog-catalog
+  name: storylog event catalog is current
+  description: >-
+    Fails when the event catalog that output in the [catalog] settings names is
+    missing or out of date, and rewrites it, like a formatter. Runs when Python or
+    TOML files change.
+  entry: storylog catalog --check --fix
+  language: system
+  types_or: [python, toml]
+  pass_filenames: false
+  require_serial: true

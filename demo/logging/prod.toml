@@ -1,0 +1,38 @@
+# Production: a quarter of the documents keep their details, and logging never blocks.
+# The filters and the JSON formatter sit on the queue handler, which runs in the thread
+# that logs, where the contexts are; a background thread writes the finished lines.
+version = 1
+disable_existing_loggers = false
+
+[filters.events]
+"()" = "storylog.EventFilter"
+sample_by = "document_id"            # the same documents in the API and the worker
+rates = { detail = 0.25 }            # steps and milestones are always kept
+
+[filters.context]
+"()" = "storylog.ContextFilter"
+
+[formatters.json]
+"()" = "storylog.JsonFormatter"
+exclude = ["color_message"]         # uvicorn's copy of its message, with terminal colours
+
+[formatters.line]
+format = "%(message)s"
+
+[handlers.file]
+class = "logging.FileHandler"
+filename = "docflow.log"             # each process passes its own
+formatter = "line"
+
+[handlers.queue]
+class = "logging.handlers.QueueHandler"
+handlers = ["file"]
+filters = ["events", "context"]
+formatter = "json"
+
+[loggers."uvicorn.access"]
+level = "WARNING"                    # the events tell what each request did
+
+[root]
+level = "INFO"
+handlers = ["queue"]

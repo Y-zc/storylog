@@ -1,0 +1,72 @@
+[project]
+name = "docflow"
+version = "0.1.0"
+description = "A document-processing service that shows storylog end to end: an API, a queue, a worker and a flaky third party."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "storylog[pydantic]",
+    "fastapi>=0.168",
+    "uvicorn>=0.38",
+    "stamina>=26.2",
+    "httpx2>=2.18",  # the traffic generator
+]
+
+[project.scripts]
+docflow = "docflow.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8.3", "ruff>=0.6", "mypy>=1.11", "pyright>=1.1.414"]
+
+[build-system]
+requires = ["uv_build>=0.8,<0.12"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+# The demo lives in storylog's repository and tests its current code. Moved to a
+# repository of its own, this becomes a version requirement above.
+storylog = { path = "..", editable = true }
+
+[tool.storylog]
+package = "docflow"
+taxonomy = "docflow.telemetry"
+
+[tool.storylog.unlogged]
+"text_extraction.attempt_failed" = "logged by the stamina retry hook"
+
+[tool.storylog.check]
+strict = true
+
+[tool.storylog.report]
+granularity = "step"  # production keeps the details of a quarter of the documents
+strict = true         # a broken rule fails `docflow demo` and the end-to-end test
+
+[tool.storylog.export]
+case = "document_id"
+
+[tool.storylog.catalog]
+output = "docs/events.md"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["-ra", "--strict-markers"]
+markers = ["end_to_end: starts the API and the worker as processes (a few seconds)"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["B", "C4", "E", "F", "I", "N", "PIE", "PT", "RET", "RUF", "SIM", "UP", "W"]
+
+[tool.mypy]
+strict = true
+warn_unused_ignores = true
+files = ["src", "tests"]
+
+[tool.pyright]
+include = ["src", "tests"]
+typeCheckingMode = "strict"
+reportUnnecessaryTypeIgnoreComment = true
+venvPath = "."
+venv = ".venv"

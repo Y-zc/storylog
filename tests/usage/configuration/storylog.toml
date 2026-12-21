@@ -1,0 +1,61 @@
+# storylog.toml: every setting, with its default. Each is optional.
+# In pyproject.toml, put the same keys under [tool.storylog] and
+# the tables under [tool.storylog.check], [tool.storylog.report] and so on.
+
+# The package whose logger calls the checks scan, such as myapp.
+# package = "myapp"
+
+# The package or module that defines the events, contexts and flows.
+# taxonomy = "myapp.telemetry"
+
+# Folders to import from, relative to this file, if the project is not installed.
+pythonpath = []
+
+[unlogged]
+# Events with no call site in the package, each with the reason.
+# "payment.refunded" = "logged by the refund worker"
+
+[check]
+# The regular expression every event name must match.
+name-pattern = '[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+'
+
+# The regular expression for names that hold loggers.
+logger-pattern = '(?i)(?:\w*_)?(?:log|logger)|logging'
+
+# Fail on warnings too, not only on errors.
+strict = false
+
+# Check codes to leave out, such as ["EL203"].
+ignore = []
+
+[report]
+# The finest tier to check: detail, step or milestone. Use step when details are sampled.
+granularity = "detail"
+
+# How many variants and violations to show per flow.
+top = 5
+
+# Exit with 1 when a flow rule is broken.
+strict = false
+
+[logs]
+# The JSON key that holds the event name. structlog's JSON uses event.
+message-key = "message"
+
+# The JSON key of the timestamp. structlog's TimeStamper uses timestamp.
+time-key = "time"
+
+# json, text (storylog's TextFormatter), or auto to tell them apart per line.
+format = "auto"
+
+[export]
+# The case dimension for XES and CSV exports, such as order_id.
+# case = "order_id"
+
+[catalog]
+# Where storylog catalog writes the event catalog, relative to this file.
+# output = "docs/events.md"
+
+[skills]
+# Where the agent skills are installed, relative to this file. Claude Code reads .claude/skills.
+dest = ".agents/skills"

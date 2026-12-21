@@ -1,0 +1,34 @@
+# Settings from pyproject.toml [tool.storylog], with defaults for the rest.
+
+package = "shop"
+taxonomy = "shop.telemetry"
+pythonpath = []
+
+[unlogged]
+"payment.authorization.attempt_failed" = "logged by the stamina retry hook"
+"payment.refunded" = "logged by the refund worker, not part of this example"
+
+[check]
+name-pattern = '[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+'
+logger-pattern = '(?i)(?:\w*_)?(?:log|logger)|logging'
+strict = true
+ignore = []
+
+[report]
+granularity = "step"
+top = 5
+strict = false
+
+[logs]
+message-key = "message"
+time-key = "time"
+format = "auto"
+
+[export]
+# case = "order_id"  # not set
+
+[catalog]
+# output = "docs/events.md"  # not set
+
+[skills]
+dest = ".claude/skills"

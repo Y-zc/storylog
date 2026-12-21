@@ -1,0 +1,97 @@
+[project]
+name = "storylog"
+version = "0.1.0.dev0"
+description = "Logs that tell a story: typed log events, flows and process-mining-ready logs on top of the standard library logging module."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = []
+classifiers = [
+    "Framework :: Pytest",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: System :: Logging",
+    "Typing :: Typed",
+]
+
+[project.optional-dependencies]
+pydantic = ["pydantic>=2.7"]
+
+[project.scripts]
+storylog = "storylog.cli:main"
+
+[project.entry-points.pytest11]
+storylog = "storylog.pytest_plugin"
+
+[dependency-groups]
+dev = [
+    "fastapi>=0.168.3",
+    "httpx2>=2.18.1",
+    "mypy>=1.11",
+    "pydantic>=2.7",
+    "pyright>=1.1.414",
+    "pytest>=8.3",
+    "pyyaml>=6.0.5",
+    "ruff>=0.6",
+    "stamina>=26.2.0",
+    "types-pyyaml>=6.0.12.20261220",
+]
+docs = [
+    "zensical>=0.1.7",
+]
+
+[build-system]
+requires = ["uv_build>=0.8,<0.12"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["examples", "tests/fixtures", "tests/usage", "tests/usage/quickstart", "scripts"]
+addopts = ["-ra", "--strict-markers", "-p", "pytester"]
+
+[tool.mypy]
+strict = true
+warn_unused_ignores = true
+files = ["src", "examples", "tests", "scripts"]
+exclude = ["tests/fixtures/"]
+mypy_path = ["examples", "tests/usage", "tests/usage/quickstart", "scripts"]
+
+[tool.pyright]
+include = ["src", "examples", "tests", "scripts"]
+exclude = ["tests/fixtures"]
+extraPaths = ["examples", "tests/usage", "tests/usage/quickstart", "scripts"]
+typeCheckingMode = "strict"
+reportUnnecessaryTypeIgnoreComment = true
+venvPath = "."
+venv = ".venv"
+
+[tool.ruff]
+line-length = 100
+# Docs pages and skills hold `--8<--` includes that the formatter would rewrite as Python.
+extend-exclude = ["docs", "src/storylog/skills"]
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["B", "C4", "E", "F", "I", "N", "PIE", "PT", "RET", "RUF", "SIM", "UP", "W"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["myapp"]  # the quick start's application, in tests/usage/quickstart
+
+[tool.ruff.lint.per-file-ignores]
+# The broken fixture package exists to trip the checks.
+"tests/fixtures/**" = ["B", "E402", "E501", "RUF", "UP"]
+
+[tool.storylog]
+# Dogfooding: `storylog check` in this repository checks the shop example, and the
+# repository's pre-commit hook and CI run exactly that.
+package = "shop"
+taxonomy = "shop.telemetry"
+pythonpath = ["examples"]
+
+[tool.storylog.unlogged]
+"payment.authorization.attempt_failed" = "logged by the stamina retry hook"
+"payment.refunded" = "logged by the refund worker, not part of this example"
+
+[tool.storylog.check]
+strict = true
+
+[tool.storylog.catalog]
+output = "docs/examples/shop-events.md"

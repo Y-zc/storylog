@@ -1,0 +1,16 @@
+# The same hooks as local hooks: nothing to fetch, and nothing to pin.
+repos:
+  - repo: local
+    hooks:
+      - id: storylog-check
+        name: storylog check
+        entry: uv run storylog check
+        language: system
+        types_or: [python, toml]
+        pass_filenames: false
+      - id: storylog-skills
+        name: storylog agent skills are current
+        entry: uv run storylog skills check --fix
+        language: system
+        files: ^(pyproject\.toml|storylog\.toml|uv\.lock|\.claude/skills/storylog-.*)$
+        pass_filenames: false

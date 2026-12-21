@@ -1,0 +1,66 @@
+# Git hooks for working on storylog, for prek or pre-commit: `prek install`.
+# Every hook calls a just recipe or the project's own storylog, so the hooks, CI and
+# you run the same commands with the tool versions the lock file pins.
+default_install_hook_types: [pre-commit, pre-push]
+
+repos:
+  - repo: local
+    hooks:
+      - id: lint
+        name: ruff
+        entry: just lint
+        language: system
+        types_or: [python, pyi, markdown]
+        pass_filenames: false
+
+      - id: snippets
+        name: docs snippets and skill references
+        entry: just snippets
+        language: system
+        files: ^(docs/|tests/usage/|src/storylog/skills/|scripts/snippets\.py$)
+        pass_filenames: false
+
+      - id: storylog-check
+        name: storylog check (the shop example)
+        entry: uv run storylog check
+        language: system
+        types_or: [python, toml]
+        pass_filenames: false
+
+      - id: storylog-catalog
+        name: storylog catalog (the shop example)
+        entry: uv run storylog catalog --check --fix
+        language: system
+        types_or: [python, toml]
+        pass_filenames: false
+
+      - id: demo-taxonomy
+        name: storylog check and catalog (the demo)
+        entry: just demo::taxonomy
+        language: system
+        files: ^(demo/|src/storylog/)
+        pass_filenames: false
+
+      - id: typecheck
+        name: mypy and pyright
+        entry: just typecheck
+        language: system
+        types: [python]
+        pass_filenames: false
+        stages: [pre-push]
+
+      - id: test
+        name: pytest
+        entry: just test
+        language: system
+        types_or: [python, markdown, yaml, toml]
+        pass_filenames: false
+        stages: [pre-push]
+
+      - id: demo
+        name: the demo, end to end
+        entry: just demo::check
+        language: system
+        files: ^(demo/|src/storylog/)
+        pass_filenames: false
+        stages: [pre-push]

@@ -1,0 +1,6 @@
+# storylog.toml for an app that logs JSON with structlog.
+taxonomy = "shop.telemetry"
+
+[logs]
+message-key = "event"       # structlog's JSONRenderer writes the message as "event"
+time-key = "timestamp"      # and TimeStamper(fmt="iso") the time as "timestamp"

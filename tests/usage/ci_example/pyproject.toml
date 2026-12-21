@@ -1,0 +1,25 @@
+# The parts of a project's pyproject.toml that storylog reads.
+[project]
+name = "shop"
+version = "1.0.0"
+requires-python = ">=3.12"
+dependencies = ["storylog", "stamina"]
+
+[tool.storylog]
+package = "shop"              # the code to check
+taxonomy = "shop.telemetry"   # where the events, contexts and flows live
+# pythonpath = ["src"]        # folders to import from, if the project is not installed
+
+[tool.storylog.unlogged]
+# Events with no call site in the package, and why.
+"payment.authorization.attempt_failed" = "logged by the stamina retry hook"
+"payment.refunded" = "logged by the refund worker, not part of this example"
+
+[tool.storylog.check]
+strict = true                 # warnings fail the hook and the CI job too
+
+[tool.storylog.report]
+granularity = "step"          # production keeps details for a sample of orders
+
+[tool.storylog.skills]
+dest = ".claude/skills"       # this team's agent is Claude Code

@@ -1,0 +1,9 @@
+# .pre-commit-config.yaml, for pre-commit or prek.
+repos:
+  - repo: https://github.com/OWNER/storylog
+    rev: v0.1.0
+    hooks:
+      - id: storylog-check
+        entry: uv run storylog check # run in the project's environment
+      - id: storylog-skills
+        entry: uv run storylog skills check --fix # the folder comes from [tool.storylog.skills]

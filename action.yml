@@ -1,0 +1,43 @@
+# A GitHub Action for projects that use storylog: run the static checks and show the
+# findings as annotations on the pull request's changed lines.
+#
+# Install the project with its dependencies first, in the same job: the action runs
+# the storylog of that environment, so the version is the one the project locks.
+name: storylog check
+description: Check an storylog taxonomy and every logger call, with pull request annotations.
+branding:
+  icon: check-square
+  color: blue
+
+inputs:
+  command:
+    description: >-
+      How to run storylog in this job: `storylog` (an activated environment),
+      `uv run storylog`, `poetry run storylog` or `python -m storylog`.
+    required: false
+    default: storylog
+  args:
+    description: >-
+      Extra arguments for `storylog check`, such as `--strict` to fail on warnings,
+      or a package and `--taxonomy` when pyproject.toml has no [tool.storylog].
+    required: false
+    default: ""
+  working-directory:
+    description: The folder that holds the project's pyproject.toml.
+    required: false
+    default: "."
+
+runs:
+  using: composite
+  steps:
+    - name: storylog check
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        STORYLOG_COMMAND: ${{ inputs.command }}
+        STORYLOG_ARGS: ${{ inputs.args }}
+      run: |
+        # The inputs arrive as environment variables and are never pasted into this
+        # script. Both are command lines, so they are split into words on purpose.
+        # shellcheck disable=SC2086
+        $STORYLOG_COMMAND check --format github $STORYLOG_ARGS

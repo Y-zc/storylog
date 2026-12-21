@@ -1,0 +1,4 @@
+# What `docflow demo` and `docflow api` leave behind.
+runs/
+*.sqlite3
+*.sqlite3-*
