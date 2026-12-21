@@ -1,5 +1,8 @@
 """Reusable logging patterns: abstract events, standard dimensions and flow rules.
 
 Each pattern answers "how do I log this well?" for a situation that comes up in
-most codebases. Start with ``storylog.patterns.retry``.
+most codebases:
+
+- ``storylog.patterns.retry``: an operation that may take several attempts.
+- ``storylog.patterns.queue``: work that moves through a queue.
 """
