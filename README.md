@@ -34,6 +34,7 @@ back).
 | `python -m storylog` | `audit` (plain-string calls to convert), `check` (static checks), `report` (flow conformance and variants on log files), `export` (OCEL 2.0, XES, CSV), `catalog` (a markdown page of the taxonomy, with flow diagrams), `skills` (install the agent skills), `config` (the settings in effect) |
 | Agent skills | `storylog-adopt`, `storylog-design` and `storylog-analyze` teach a coding agent to use the library; `python -m storylog skills install --dest .claude/skills` |
 | `storylog.patterns.retry` | How to log retries: abstract events, dimensions, flow rules and a stamina hook |
+| `storylog.patterns.timeout` | How to log deadlines: an abstract timed-out event, deadline and elapsed dimensions, a `Deadline` and flow rules |
 | `storylog.patterns.rejection` | How to log whose fault a failure was: abstract rejected and failed events, HTTP route and status dimensions, flow rules |
 | `storylog.parse`, `storylog.export` | Logs back to typed events; OCEL 2.0, XES and PM4Py rows |
 
@@ -176,7 +177,7 @@ Both run the `storylog` of the project's own environment and read the same setti
 
 ## Docs, tested
 
-`docs/` is the docs site: a quick start, a tutorial, a design guide, a cookbook of logging patterns
+`docs/` is the docs site, built with [Zensical](https://zensical.org) from `zensical.toml` and published to GitHub Pages by `.github/workflows/docs.yml` on every push to main. It has a quick start, a tutorial, a design guide, a cookbook of logging patterns
 (retries, timeouts, fallbacks, duplicates, queue hand-offs, web apps, async code,
 batches, timed steps, rejections, sampling, testing, process mining), the demo, the check codes,
 configuration, the event catalog, and a page on coding agents. Every code block in it is a section of a test in `tests/usage`, included with
