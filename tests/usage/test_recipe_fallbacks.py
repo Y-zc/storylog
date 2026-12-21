@@ -3,15 +3,21 @@
 from __future__ import annotations
 
 # --8<-- [start:imports]
-import logging
 from decimal import Decimal
 from typing import Annotated, Protocol
 
 import pytest
 
 from storylog import Dimension, Event, Granularity, get_logger
-from storylog.flows import Flow, at_most, exactly_one, precedence
-from storylog.patterns.retry import ErrorType, error_type_of
+from storylog.flows import Flow
+from storylog.patterns.fallback import (
+    PRIMARY,
+    AnsweredBy,
+    FallbackUsed,
+    Unavailable,
+    fallback_rules,
+)
+from storylog.patterns.retry import error_type_of
 from storylog.testing import CapturedEvents
 
 # --8<-- [end:imports]
@@ -21,15 +27,13 @@ ConversionId = Annotated[
     str, Dimension("conversion_id", object_type="conversion", high_cardinality=True)
 ]
 CurrencyPair = Annotated[str, Dimension("currency_pair", description="Such as EUR/USD")]
-Fallback = Annotated[str, Dimension("fallback", description="Which fallback was used")]
-AnsweredBy = Annotated[str, Dimension("answered_by", description="live or a fallback's name")]
 
 
-class RateFallbackUsed(Event, name="fx.rate.fallback_used", level=logging.WARNING):
+class RateFallbackUsed(FallbackUsed, name="fx.rate.fallback_used"):
+    """WARNING and STEP, inherited. Fields: fallback, error_type, and the case."""
+
     conversion_id: ConversionId
     currency_pair: CurrencyPair
-    fallback: Fallback
-    error_type: ErrorType  # why the primary failed; shared with the retry pattern
 
 
 class RateFound(Event, name="fx.rate.found", granularity=Granularity.MILESTONE):
@@ -38,22 +42,17 @@ class RateFound(Event, name="fx.rate.found", granularity=Granularity.MILESTONE):
     answered_by: AnsweredBy  # the outcome says where it came from
 
 
-class RateUnavailable(
-    Event, name="fx.rate.unavailable", level=logging.ERROR, granularity=Granularity.MILESTONE
-):
+class RateUnavailable(Unavailable, name="fx.rate.unavailable"):
+    """ERROR and MILESTONE, inherited. Fields: error_type, and the case."""
+
     conversion_id: ConversionId
     currency_pair: CurrencyPair
-    error_type: ErrorType
 
 
 fx_rate = Flow(
     "fx_rate",
     case=ConversionId,
-    rules=(
-        exactly_one(RateFound, RateUnavailable),
-        at_most(RateFallbackUsed, 1),
-        precedence(RateFallbackUsed, RateUnavailable),  # give up only after the fallback
-    ),
+    rules=fallback_rules(RateFallbackUsed, answered=RateFound, unavailable=RateUnavailable),
 )
 # --8<-- [end:events]
 
@@ -78,7 +77,7 @@ def find_rate(conversion_id: str, pair: str, *, live: Rates, cache: Rates) -> De
         )
         logger.warning(fallback)
     else:
-        logger.info(RateFound(conversion_id=conversion_id, currency_pair=pair, answered_by="live"))
+        logger.info(RateFound(conversion_id=conversion_id, currency_pair=pair, answered_by=PRIMARY))
         return rate
 
     try:
