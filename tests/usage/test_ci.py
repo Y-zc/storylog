@@ -63,11 +63,12 @@ def bash() -> str:
         return "bash"
     git = shutil.which("git")
     if git is not None:
-        for folder in Path(git).resolve().parents[:2]:
-            candidate = folder / "bin" / "bash.exe"
-            if candidate.is_file():
-                return str(candidate)
-    msg = "these tests need Git Bash on Windows"
+        # git.exe sits in Git\cmd, Git\bin or Git\mingw64\bin; bash.exe in Git\bin.
+        for folder in Path(git).resolve().parents:
+            for candidate in (folder / "bin" / "bash.exe", folder / "usr" / "bin" / "bash.exe"):
+                if candidate.is_file():
+                    return str(candidate)
+    msg = f"these tests need Git Bash on Windows; git found at {git}"
     raise RuntimeError(msg)
 
 
