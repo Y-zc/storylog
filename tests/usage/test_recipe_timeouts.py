@@ -3,23 +3,21 @@
 from __future__ import annotations
 
 # --8<-- [start:imports]
-import logging
 import time
 from collections.abc import Callable
 from decimal import Decimal
 from typing import Annotated, Protocol
 
 from storylog import Dimension, Event, Granularity, get_logger
-from storylog.flows import Flow, exactly_one, response
+from storylog.flows import Flow
 from storylog.patterns.retry import AttemptFailed, error_type_of
+from storylog.patterns.timeout import Deadline, ElapsedMs, TimedOut, timeout_rules
 from storylog.testing import CapturedEvents
 
 # --8<-- [end:imports]
 
 # --8<-- [start:events]
 QuoteId = Annotated[str, Dimension("quote_id", object_type="quote", high_cardinality=True)]
-DeadlineMs = Annotated[int, Dimension("deadline_ms", description="Budget for the whole operation")]
-ElapsedMs = Annotated[int, Dimension("elapsed_ms", description="Time spent when logged")]
 
 
 class QuoteAttemptFailed(AttemptFailed, name="shipping.quote.attempt_failed"):
@@ -31,24 +29,19 @@ class QuoteReceived(Event, name="shipping.quote.received", granularity=Granulari
     elapsed_ms: ElapsedMs
 
 
-class QuoteTimedOut(
-    Event,
-    name="shipping.quote.timed_out",
-    level=logging.WARNING,  # the caller falls back to a flat rate: degraded, not broken
-    granularity=Granularity.MILESTONE,
-):
+class QuoteTimedOut(TimedOut, name="shipping.quote.timed_out"):
+    """WARNING and MILESTONE, inherited: the caller falls back to a flat rate.
+
+    Fields: deadline_ms, elapsed_ms, and the case.
+    """
+
     quote_id: QuoteId
-    deadline_ms: DeadlineMs
-    elapsed_ms: ElapsedMs
 
 
 shipping_quote = Flow(
     "shipping_quote",
     case=QuoteId,
-    rules=(
-        response(QuoteAttemptFailed, (QuoteAttemptFailed, QuoteReceived, QuoteTimedOut)),
-        exactly_one(QuoteReceived, QuoteTimedOut),
-    ),
+    rules=timeout_rules(QuoteTimedOut, succeeded=QuoteReceived, attempt_failed=QuoteAttemptFailed),
 )
 # --8<-- [end:events]
 
@@ -77,20 +70,15 @@ def fetch_quote(
     sleep: Callable[[float], None] = time.sleep,
 ) -> Decimal | None:
     """The carrier's price, or None when the deadline passes first."""
-    start = clock()
+    deadline = Deadline(DEADLINE, clock=clock)
     attempt = 0
     while True:
         attempt += 1
-        remaining = DEADLINE - (clock() - start)
         try:
-            price = carrier.quote(quote_id, timeout=min(ATTEMPT_TIMEOUT, remaining))
+            price = carrier.quote(quote_id, timeout=min(ATTEMPT_TIMEOUT, deadline.remaining()))
         except TimeoutError as error:
-            elapsed = clock() - start
-            if elapsed + RETRY_DELAY >= DEADLINE:
-                timed_out = QuoteTimedOut(
-                    quote_id=quote_id, deadline_ms=ms(DEADLINE), elapsed_ms=ms(elapsed)
-                )
-                logger.warning(timed_out)
+            if deadline.remaining() <= RETRY_DELAY:
+                logger.warning(QuoteTimedOut(quote_id=quote_id, **deadline.fields()))
                 return None
             failed = QuoteAttemptFailed(
                 quote_id=quote_id,
@@ -101,7 +89,7 @@ def fetch_quote(
             logger.info(failed)
             sleep(RETRY_DELAY)
         else:
-            logger.info(QuoteReceived(quote_id=quote_id, elapsed_ms=ms(clock() - start)))
+            logger.info(QuoteReceived(quote_id=quote_id, elapsed_ms=deadline.elapsed_ms()))
             return price
 
 
