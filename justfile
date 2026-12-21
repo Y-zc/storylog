@@ -38,7 +38,7 @@ sync:
     uv run python scripts/snippets.py sync
 
 docs: snippets
-    uv run --group docs zensical build
+    uv run --group docs zensical build --clean
 
 serve-docs:
     uv run --group docs zensical serve

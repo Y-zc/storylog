@@ -175,7 +175,7 @@ Both run the `storylog` of the project's own environment and read the same setti
 
 ## Docs, tested
 
-`docs/` is the docs site: a quick start, a tutorial, a design guide, a cookbook of logging patterns
+`docs/` is the docs site, built with [Zensical](https://zensical.org) from `zensical.toml` and published to GitHub Pages by `.github/workflows/docs.yml` on every push to main. It has a quick start, a tutorial, a design guide, a cookbook of logging patterns
 (retries, timeouts, fallbacks, duplicates, queue hand-offs, web apps, async code,
 batches, timed steps, rejections, sampling, testing, process mining), the demo, the check codes,
 configuration, the event catalog, and a page on coding agents. Every code block in it is a section of a test in `tests/usage`, included with
