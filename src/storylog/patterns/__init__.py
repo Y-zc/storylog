@@ -8,5 +8,6 @@ most codebases:
 - ``storylog.patterns.fallback``: another source answers for a failed one.
 - ``storylog.patterns.duplicate``: a message that may arrive more than once.
 - ``storylog.patterns.queue``: work that moves through a queue.
+- ``storylog.patterns.batch``: one job that processes many items.
 - ``storylog.patterns.rejection``: a request that fails by the client's fault or ours.
 """
