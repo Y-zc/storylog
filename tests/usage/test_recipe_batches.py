@@ -6,14 +6,21 @@ from logsetup import JsonLog
 
 # isort: split
 # --8<-- [start:imports]
-import logging
 from collections.abc import Sequence
 from typing import Annotated
 
-from storylog import Dimension, Event, EventRegistry, Granularity, get_logger
+from storylog import Dimension, EventRegistry, get_logger
 from storylog.export import to_ocel
-from storylog.flows import Flow, end, exactly_one, init
+from storylog.flows import Flow
 from storylog.parse import EventParser
+from storylog.patterns.batch import (
+    BatchFinished,
+    BatchStarted,
+    ItemFailed,
+    ItemSucceeded,
+    batch_rules,
+    item_rules,
+)
 from storylog.testing import CapturedEvents
 
 # --8<-- [end:imports]
@@ -21,39 +28,38 @@ from storylog.testing import CapturedEvents
 # --8<-- [start:events]
 BatchId = Annotated[str, Dimension("batch_id", object_type="import_batch", high_cardinality=True)]
 RowId = Annotated[str, Dimension("row_id", object_type="import_row", high_cardinality=True)]
-RowCount = Annotated[int, Dimension("row_count")]
-FailedCount = Annotated[int, Dimension("failed_count")]
 RejectReason = Annotated[str, Dimension("reject_reason", description="A short fixed code")]
 
 
-class ImportStarted(Event, name="import.started", granularity=Granularity.MILESTONE):
+class ImportStarted(BatchStarted, name="import.started"):
+    """INFO and MILESTONE, inherited. Fields: item_count, and the batch."""
+
     batch_id: BatchId
-    row_count: RowCount
 
 
-class RowImported(Event, name="import.row.imported", granularity=Granularity.DETAIL):
+class RowImported(ItemSucceeded, name="import.row.imported"):
+    """INFO and DETAIL, inherited: there are many, and they are routine."""
+
     batch_id: BatchId
     row_id: RowId
 
 
-class RowRejected(Event, name="import.row.rejected", level=logging.WARNING):
+class RowRejected(ItemFailed, name="import.row.rejected"):
+    """WARNING and STEP, inherited: it survives sampling at the step tier."""
+
     batch_id: BatchId
     row_id: RowId
     reject_reason: RejectReason
 
 
-class ImportFinished(Event, name="import.finished", granularity=Granularity.MILESTONE):
+class ImportFinished(BatchFinished, name="import.finished"):
+    """INFO and MILESTONE, inherited. Fields: item_count, failed_count, and the batch."""
+
     batch_id: BatchId
-    row_count: RowCount
-    failed_count: FailedCount  # the outline alone tells how the batch went
 
 
-import_batch = Flow(
-    "import_batch",
-    case=BatchId,
-    rules=(init(ImportStarted), end(ImportFinished), exactly_one(ImportFinished)),
-)
-import_row = Flow("import_row", case=RowId, rules=(exactly_one(RowImported, RowRejected),))
+import_batch = Flow("import_batch", case=BatchId, rules=batch_rules(ImportStarted, ImportFinished))
+import_row = Flow("import_row", case=RowId, rules=item_rules(RowImported, RowRejected))
 # --8<-- [end:events]
 
 # --8<-- [start:code]
@@ -71,7 +77,7 @@ def problem_with(row: Row) -> str | None:
 
 def import_rows(batch_id: str, rows: Sequence[Row]) -> int:
     """Import what is valid, reject the rest. Returns the number rejected."""
-    logger.info(ImportStarted(batch_id=batch_id, row_count=len(rows)))
+    logger.info(ImportStarted(batch_id=batch_id, item_count=len(rows)))
     failed = 0
     for row in rows:
         if (reason := problem_with(row)) is not None:
@@ -80,7 +86,7 @@ def import_rows(batch_id: str, rows: Sequence[Row]) -> int:
             continue
         # ... save the row ...
         logger.info(RowImported(batch_id=batch_id, row_id=row["id"]))
-    logger.info(ImportFinished(batch_id=batch_id, row_count=len(rows), failed_count=failed))
+    logger.info(ImportFinished(batch_id=batch_id, item_count=len(rows), failed_count=failed))
     return failed
 
 
@@ -101,7 +107,7 @@ def test_one_batch_three_rows(events: CapturedEvents) -> None:
     report = events.assert_conforms(import_row)  # three cases: r-1, r-2, r-3
     assert report.cases == 3
     assert events.of(ImportFinished) == [
-        ImportFinished(batch_id="b-1", row_count=3, failed_count=1)
+        ImportFinished(batch_id="b-1", item_count=3, failed_count=1)
     ]
 
 

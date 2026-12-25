@@ -38,6 +38,7 @@ back).
 | `storylog.patterns.fallback` | How to log fallbacks: abstract fallback-used and unavailable events, fallback and answered-by dimensions, flow rules |
 | `storylog.patterns.duplicate` | How to log redeliveries: an abstract duplicate-ignored event and flow rules |
 | `storylog.patterns.queue` | How to log queue hand-offs: abstract enqueued and processed events, queue dimensions, `wait_ms` and flow rules |
+| `storylog.patterns.batch` | How to log batches: abstract batch and item events, count dimensions, flow rules for the batch and each item |
 | `storylog.patterns.timed_step` | How to log long steps: abstract started, completed and failed events, a duration dimension, `stopwatch` and flow rules |
 | `storylog.parse`, `storylog.export` | Logs back to typed events; OCEL 2.0, XES and PM4Py rows |
 
