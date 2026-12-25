@@ -4,14 +4,15 @@
 
 Webhooks, queues and retrying clients deliver the same message more than once. A handler that is idempotent processes it once and ignores the rest; the logs should show both, and a flow can prove that nothing was processed twice.
 
-The code uses these imports:
+The pattern ships with storylog, in `storylog.patterns.duplicate`. This recipe handles webhook deliveries. The code uses these imports:
 
 ```python
 from collections.abc import Callable
 from typing import Annotated
 
 from storylog import Dimension, Event, Granularity, get_logger
-from storylog.flows import Flow, at_most, precedence
+from storylog.flows import Flow
+from storylog.patterns.duplicate import DuplicateIgnored, duplicate_rules
 from storylog.testing import CapturedEvents
 ```
 
@@ -35,7 +36,9 @@ class WebhookProcessed(Event, name="webhook.processed", granularity=Granularity.
     webhook_topic: WebhookTopic
 
 
-class WebhookDuplicateIgnored(Event, name="webhook.duplicate_ignored"):
+class WebhookDuplicateIgnored(DuplicateIgnored, name="webhook.duplicate_ignored"):
+    """INFO and STEP, inherited: redeliveries are normal."""
+
     delivery_id: DeliveryId
     webhook_topic: WebhookTopic
 
@@ -43,14 +46,14 @@ class WebhookDuplicateIgnored(Event, name="webhook.duplicate_ignored"):
 webhook_delivery = Flow(
     "webhook_delivery",
     case=DeliveryId,  # one case per idempotency key, however often it arrives
-    rules=(
-        at_most(WebhookProcessed, 1),
-        precedence(WebhookProcessed, WebhookDuplicateIgnored),
-    ),
+    rules=duplicate_rules(WebhookProcessed, WebhookDuplicateIgnored),
 )
 ```
 
 The case is the idempotency key: the delivery id the sender repeats on every redelivery. All deliveries of one message then form one story, which may contain one `webhook.processed` and any number of `webhook.duplicate_ignored` after it.
+
+- **`DuplicateIgnored`** is INFO and a step. Redeliveries are normal, so an ignored duplicate alerts nobody, but it stays in the outline of the story.
+- **`duplicate_rules`** says the message is processed at most once, and a duplicate is only ignored after it was processed. An ignored duplicate without a processed message before it means the handler lost its record of what it did.
 
 ## Code
 
