@@ -2,7 +2,7 @@
 
 A request can end three ways: it worked, the client got something wrong (4xx), or we did (5xx). Only the last should wake anyone up. Since a level belongs to an event, that is three events.
 
-The code uses these imports:
+The pattern ships with storylog, in `storylog.patterns.rejection`. This recipe applies it to HTTP requests. The code uses these imports:
 
 ```python
 --8<-- "tests/usage/test_recipe_rejections.py:imports"
@@ -13,6 +13,10 @@ The code uses these imports:
 ```python
 --8<-- "tests/usage/test_recipe_rejections.py:events"
 ```
+
+- **`Rejected`** is INFO and **`Failed`** is ERROR, both milestones with `error_type`. The success event is the application's own.
+- **`outcome_rules`** says a request ends exactly one way.
+- **`HttpRoute` and `StatusCode`** ship with the pattern. `is_client_error(status)` tells a 4xx from the rest, for code that only has the status.
 
 The dimensions use OpenTelemetry's attribute names as aliases (`http.route`, `http.response.status_code`, `error.type`), so the logs line up with traces and metrics from OpenTelemetry instrumentation. `http_route` is the route template, not the path, to keep it low-cardinality.
 

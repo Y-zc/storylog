@@ -4,7 +4,7 @@
 
 A request can end three ways: it worked, the client got something wrong (4xx), or we did (5xx). Only the last should wake anyone up. Since a level belongs to an event, that is three events.
 
-The code uses these imports:
+The pattern ships with storylog, in `storylog.patterns.rejection`. This recipe applies it to HTTP requests. The code uses these imports:
 
 ```python
 import logging
@@ -12,8 +12,9 @@ from collections.abc import Callable
 from typing import Annotated, ClassVar
 
 from storylog import Dimension, Event, Granularity, LogContext, bind_context, get_logger
-from storylog.flows import Flow, exactly_one
-from storylog.patterns.retry import ErrorType, error_type_of
+from storylog.flows import Flow
+from storylog.patterns.rejection import Failed, HttpRoute, Rejected, StatusCode, outcome_rules
+from storylog.patterns.retry import error_type_of
 from storylog.testing import CapturedEvents
 ```
 
@@ -23,8 +24,6 @@ from storylog.testing import CapturedEvents
 CorrelationId = Annotated[
     str, Dimension("correlation_id", object_type="request", high_cardinality=True)
 ]
-HttpRoute = Annotated[str, Dimension("http_route", alias="http.route")]
-StatusCode = Annotated[int, Dimension("status_code", alias="http.response.status_code")]
 
 
 class RequestContext(LogContext):
@@ -36,30 +35,30 @@ class RequestCompleted(Event, name="http.request.completed", granularity=Granula
     status_code: StatusCode
 
 
-class RequestRejected(Event, name="http.request.rejected", granularity=Granularity.MILESTONE):
-    """4xx: the client's mistake. Routine for us, so INFO."""
+class RequestRejected(Rejected, name="http.request.rejected"):
+    """4xx: the client's mistake. INFO and MILESTONE, inherited, with error_type."""
 
     http_route: HttpRoute
     status_code: StatusCode
-    error_type: ErrorType
 
 
-class RequestFailed(
-    Event, name="http.request.failed", level=logging.ERROR, granularity=Granularity.MILESTONE
-):
-    """5xx: our mistake. Someone should look, so ERROR."""
+class RequestFailed(Failed, name="http.request.failed"):
+    """5xx: our mistake. ERROR and MILESTONE, inherited, with error_type."""
 
     http_route: HttpRoute
     status_code: StatusCode
-    error_type: ErrorType
 
 
 http_request = Flow(
     "http_request",
     case=CorrelationId,
-    rules=(exactly_one(RequestCompleted, RequestRejected, RequestFailed),),
+    rules=outcome_rules(RequestCompleted, rejected=RequestRejected, failed=RequestFailed),
 )
 ```
+
+- **`Rejected`** is INFO and **`Failed`** is ERROR, both milestones with `error_type`. The success event is the application's own.
+- **`outcome_rules`** says a request ends exactly one way.
+- **`HttpRoute` and `StatusCode`** ship with the pattern. `is_client_error(status)` tells a 4xx from the rest, for code that only has the status.
 
 The dimensions use OpenTelemetry's attribute names as aliases (`http.route`, `http.response.status_code`, `error.type`), so the logs line up with traces and metrics from OpenTelemetry instrumentation. `http_route` is the route template, not the path, to keep it low-cardinality.
 
