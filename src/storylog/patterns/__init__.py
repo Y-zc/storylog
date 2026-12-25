@@ -5,5 +5,6 @@ most codebases:
 
 - ``storylog.patterns.retry``: an operation that may take several attempts.
 - ``storylog.patterns.timeout``: an operation with a deadline.
+- ``storylog.patterns.fallback``: another source answers for a failed one.
 - ``storylog.patterns.timed_step``: a step that takes long enough to matter.
 """
