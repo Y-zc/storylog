@@ -9,4 +9,5 @@ most codebases:
 - ``storylog.patterns.duplicate``: a message that may arrive more than once.
 - ``storylog.patterns.queue``: work that moves through a queue.
 - ``storylog.patterns.batch``: one job that processes many items.
+- ``storylog.patterns.timed_step``: a step that takes long enough to matter.
 """
