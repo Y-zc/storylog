@@ -7,7 +7,8 @@ from collections.abc import Callable
 from typing import Annotated
 
 from storylog import Dimension, Event, Granularity, get_logger
-from storylog.flows import Flow, at_most, precedence
+from storylog.flows import Flow
+from storylog.patterns.duplicate import DuplicateIgnored, duplicate_rules
 from storylog.testing import CapturedEvents
 
 # --8<-- [end:imports]
@@ -30,7 +31,9 @@ class WebhookProcessed(Event, name="webhook.processed", granularity=Granularity.
     webhook_topic: WebhookTopic
 
 
-class WebhookDuplicateIgnored(Event, name="webhook.duplicate_ignored"):
+class WebhookDuplicateIgnored(DuplicateIgnored, name="webhook.duplicate_ignored"):
+    """INFO and STEP, inherited: redeliveries are normal."""
+
     delivery_id: DeliveryId
     webhook_topic: WebhookTopic
 
@@ -38,10 +41,7 @@ class WebhookDuplicateIgnored(Event, name="webhook.duplicate_ignored"):
 webhook_delivery = Flow(
     "webhook_delivery",
     case=DeliveryId,  # one case per idempotency key, however often it arrives
-    rules=(
-        at_most(WebhookProcessed, 1),
-        precedence(WebhookProcessed, WebhookDuplicateIgnored),
-    ),
+    rules=duplicate_rules(WebhookProcessed, WebhookDuplicateIgnored),
 )
 # --8<-- [end:events]
 

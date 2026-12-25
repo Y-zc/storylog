@@ -2,7 +2,7 @@
 
 Webhooks, queues and retrying clients deliver the same message more than once. A handler that is idempotent processes it once and ignores the rest; the logs should show both, and a flow can prove that nothing was processed twice.
 
-The code uses these imports:
+The pattern ships with storylog, in `storylog.patterns.duplicate`. This recipe handles webhook deliveries. The code uses these imports:
 
 ```python
 --8<-- "tests/usage/test_recipe_duplicates.py:imports"
@@ -15,6 +15,9 @@ The code uses these imports:
 ```
 
 The case is the idempotency key: the delivery id the sender repeats on every redelivery. All deliveries of one message then form one story, which may contain one `webhook.processed` and any number of `webhook.duplicate_ignored` after it.
+
+- **`DuplicateIgnored`** is INFO and a step. Redeliveries are normal, so an ignored duplicate alerts nobody, but it stays in the outline of the story.
+- **`duplicate_rules`** says the message is processed at most once, and a duplicate is only ignored after it was processed. An ignored duplicate without a processed message before it means the handler lost its record of what it did.
 
 ## Code
 
