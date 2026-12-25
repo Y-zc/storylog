@@ -35,6 +35,7 @@ back).
 | Agent skills | `storylog-adopt`, `storylog-design` and `storylog-analyze` teach a coding agent to use the library; `python -m storylog skills install --dest .claude/skills` |
 | `storylog.patterns.retry` | How to log retries: abstract events, dimensions, flow rules and a stamina hook |
 | `storylog.patterns.timeout` | How to log deadlines: an abstract timed-out event, deadline and elapsed dimensions, a `Deadline` and flow rules |
+| `storylog.patterns.fallback` | How to log fallbacks: abstract fallback-used and unavailable events, fallback and answered-by dimensions, flow rules |
 | `storylog.patterns.queue` | How to log queue hand-offs: abstract enqueued and processed events, queue dimensions, `wait_ms` and flow rules |
 | `storylog.parse`, `storylog.export` | Logs back to typed events; OCEL 2.0, XES and PM4Py rows |
 
