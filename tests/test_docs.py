@@ -48,7 +48,7 @@ def test_expanded_pages_keep_the_code_of_the_tests() -> None:
     page = snippets.expand(snippets.DOCS / "cookbook" / "duplicates.md")
     assert "--8<--" not in page
     assert "class WebhookHandler:" in page
-    assert "from storylog.flows import Flow, at_most, precedence" in page
+    assert "from storylog.patterns.duplicate import DuplicateIgnored, duplicate_rules" in page
 
 
 def test_skill_references_have_no_links_to_docs_pages() -> None:
