@@ -12,13 +12,12 @@ from typing import Annotated
 
 from storylog import (
     Dimension,
-    Event,
-    Granularity,
     LogContext,
     bind_context,
     get_logger,
 )
-from storylog.flows import Flow, precedence, succession
+from storylog.flows import Flow, precedence
+from storylog.patterns.queue import Enqueued, Processed, handoff_rules, wait_ms
 from storylog.propagation import extract, inject
 from storylog.testing import CapturedEvents
 
@@ -29,28 +28,25 @@ CorrelationId = Annotated[
     str, Dimension("correlation_id", object_type="request", high_cardinality=True)
 ]
 JobId = Annotated[str, Dimension("job_id", object_type="job", high_cardinality=True)]
-QueueName = Annotated[str, Dimension("queue_name")]
-QueueWaitMs = Annotated[int, Dimension("queue_wait_ms", description="Enqueued to picked up")]
-DeliveryCount = Annotated[int, Dimension("delivery_count", description="1 on first delivery")]
 
 
 class RequestContext(LogContext):
     correlation_id: CorrelationId
 
 
-class JobEnqueued(Event, name="job.enqueued"):
+class JobEnqueued(Enqueued, name="job.enqueued"):
+    """INFO and STEP, inherited. Fields: queue_name, and the case."""
+
     job_id: JobId
-    queue_name: QueueName
 
 
-class JobProcessed(Event, name="job.processed", granularity=Granularity.MILESTONE):
+class JobProcessed(Processed, name="job.processed"):
+    """INFO and MILESTONE, inherited. Fields: queue_name, queue_wait_ms, delivery_count."""
+
     job_id: JobId
-    queue_name: QueueName
-    queue_wait_ms: QueueWaitMs
-    delivery_count: DeliveryCount
 
 
-job = Flow("job", case=JobId, rules=(succession(JobEnqueued, JobProcessed),))
+job = Flow("job", case=JobId, rules=handoff_rules(JobEnqueued, JobProcessed))
 request = Flow("request", case=CorrelationId, rules=(precedence(JobEnqueued, JobProcessed),))
 # --8<-- [end:events]
 
@@ -92,7 +88,7 @@ def consume_one(
 ) -> None:
     """Consumer side, often another process: bind the producer's context again."""
     message = jobs.get()
-    wait_ms = round((clock() - float(message.headers["enqueued_at"])) * 1000)
+    waited = wait_ms(float(message.headers["enqueued_at"]), clock())
     # A message from a producer that bound nothing starts a story of its own.
     context = extract(message.headers, RequestContext) or RequestContext(
         correlation_id=f"job-{message.job_id}"
@@ -102,7 +98,7 @@ def consume_one(
         processed = JobProcessed(
             job_id=message.job_id,
             queue_name=EMAILS,
-            queue_wait_ms=wait_ms,
+            queue_wait_ms=waited,
             delivery_count=message.delivery_count,
         )
         logger.info(processed)
