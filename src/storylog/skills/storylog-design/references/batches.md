@@ -4,17 +4,24 @@
 
 A batch job tells two stories at once: the batch's (started, finished, how many failed) and each item's (imported or rejected). Give events both object dimensions and declare a flow per story; the same events serve both.
 
-The code uses these imports:
+The pattern ships with storylog, in `storylog.patterns.batch`. This recipe imports rows from a file. The code uses these imports:
 
 ```python
-import logging
 from collections.abc import Sequence
 from typing import Annotated
 
-from storylog import Dimension, Event, EventRegistry, Granularity, get_logger
+from storylog import Dimension, EventRegistry, get_logger
 from storylog.export import to_ocel
-from storylog.flows import Flow, end, exactly_one, init
+from storylog.flows import Flow
 from storylog.parse import EventParser
+from storylog.patterns.batch import (
+    BatchFinished,
+    BatchStarted,
+    ItemFailed,
+    ItemSucceeded,
+    batch_rules,
+    item_rules,
+)
 from storylog.testing import CapturedEvents
 ```
 
@@ -23,44 +30,43 @@ from storylog.testing import CapturedEvents
 ```python
 BatchId = Annotated[str, Dimension("batch_id", object_type="import_batch", high_cardinality=True)]
 RowId = Annotated[str, Dimension("row_id", object_type="import_row", high_cardinality=True)]
-RowCount = Annotated[int, Dimension("row_count")]
-FailedCount = Annotated[int, Dimension("failed_count")]
 RejectReason = Annotated[str, Dimension("reject_reason", description="A short fixed code")]
 
 
-class ImportStarted(Event, name="import.started", granularity=Granularity.MILESTONE):
+class ImportStarted(BatchStarted, name="import.started"):
+    """INFO and MILESTONE, inherited. Fields: item_count, and the batch."""
+
     batch_id: BatchId
-    row_count: RowCount
 
 
-class RowImported(Event, name="import.row.imported", granularity=Granularity.DETAIL):
+class RowImported(ItemSucceeded, name="import.row.imported"):
+    """INFO and DETAIL, inherited: there are many, and they are routine."""
+
     batch_id: BatchId
     row_id: RowId
 
 
-class RowRejected(Event, name="import.row.rejected", level=logging.WARNING):
+class RowRejected(ItemFailed, name="import.row.rejected"):
+    """WARNING and STEP, inherited: it survives sampling at the step tier."""
+
     batch_id: BatchId
     row_id: RowId
     reject_reason: RejectReason
 
 
-class ImportFinished(Event, name="import.finished", granularity=Granularity.MILESTONE):
+class ImportFinished(BatchFinished, name="import.finished"):
+    """INFO and MILESTONE, inherited. Fields: item_count, failed_count, and the batch."""
+
     batch_id: BatchId
-    row_count: RowCount
-    failed_count: FailedCount  # the outline alone tells how the batch went
 
 
-import_batch = Flow(
-    "import_batch",
-    case=BatchId,
-    rules=(init(ImportStarted), end(ImportFinished), exactly_one(ImportFinished)),
-)
-import_row = Flow("import_row", case=RowId, rules=(exactly_one(RowImported, RowRejected),))
+import_batch = Flow("import_batch", case=BatchId, rules=batch_rules(ImportStarted, ImportFinished))
+import_row = Flow("import_row", case=RowId, rules=item_rules(RowImported, RowRejected))
 ```
 
-- The batch's events are milestones; `import.finished` carries the counts, so the outline alone says how the batch went.
-- An imported row is a detail: there are many, and they are routine. A rejected row is a WARNING step, with a fixed `reject_reason` code, so it survives sampling at the step tier.
-- `import_batch` has one case per batch, `import_row` one per row. A row event belongs to both.
+- **`BatchStarted` and `BatchFinished`** are milestones. The finish carries `item_count` and `failed_count`, so the outline alone says how the batch went.
+- **`ItemSucceeded`** is a detail: there are many, and they are routine. **`ItemFailed`** is a WARNING step, so it survives sampling at the step tier. Give it a fixed reason code, here `reject_reason`.
+- **`batch_rules` and `item_rules`** declare the two stories. `import_batch` has one case per batch: it opens with the start, closes with the finish, and finishes once. `import_row` has one case per row, which is imported or rejected exactly once. A row event belongs to both.
 
 ## Code
 
@@ -79,7 +85,7 @@ def problem_with(row: Row) -> str | None:
 
 def import_rows(batch_id: str, rows: Sequence[Row]) -> int:
     """Import what is valid, reject the rest. Returns the number rejected."""
-    logger.info(ImportStarted(batch_id=batch_id, row_count=len(rows)))
+    logger.info(ImportStarted(batch_id=batch_id, item_count=len(rows)))
     failed = 0
     for row in rows:
         if (reason := problem_with(row)) is not None:
@@ -88,7 +94,7 @@ def import_rows(batch_id: str, rows: Sequence[Row]) -> int:
             continue
         # ... save the row ...
         logger.info(RowImported(batch_id=batch_id, row_id=row["id"]))
-    logger.info(ImportFinished(batch_id=batch_id, row_count=len(rows), failed_count=failed))
+    logger.info(ImportFinished(batch_id=batch_id, item_count=len(rows), failed_count=failed))
     return failed
 ```
 
@@ -109,7 +115,7 @@ def test_one_batch_three_rows(events: CapturedEvents) -> None:
     report = events.assert_conforms(import_row)  # three cases: r-1, r-2, r-3
     assert report.cases == 3
     assert events.of(ImportFinished) == [
-        ImportFinished(batch_id="b-1", row_count=3, failed_count=1)
+        ImportFinished(batch_id="b-1", item_count=3, failed_count=1)
     ]
 
 
