@@ -22,9 +22,9 @@ def test_subclass_is_a_frozen_keyword_only_dataclass() -> None:
     assert event == OrderPlaced(order_id="o-1", item_count=2)
     assert hash(event) == hash(OrderPlaced(order_id="o-1", item_count=2))
     with pytest.raises(dataclasses.FrozenInstanceError):
-        event.item_count = 3  # type: ignore[misc]
+        event.item_count = 3  # ty: ignore[invalid-assignment]
     with pytest.raises(TypeError):
-        OrderPlaced("o-1", 2)  # type: ignore[call-arg]
+        OrderPlaced("o-1", 2)  # ty: ignore[missing-argument, too-many-positional-arguments]
 
 
 def test_name_is_a_class_attribute() -> None:
@@ -41,7 +41,7 @@ def test_fields_and_str() -> None:
 def test_name_is_required() -> None:
     with pytest.raises(TypeError, match="name"):
 
-        class Nameless(Event):  # pyright: ignore[reportUnusedClass]
+        class Nameless(Event):
             order_id: OrderId
 
 
@@ -54,8 +54,8 @@ def test_class_attributes_cannot_be_fields(field: str) -> None:
 def test_name_and_level_cannot_be_fields() -> None:
     with pytest.raises(TypeError, match="'name' cannot be a field"):
 
-        class Clashing(Event, name="order.clashing"):  # pyright: ignore[reportUnusedClass]
-            name: str  # type: ignore[misc]
+        class Clashing(Event, name="order.clashing"):
+            name: str  # ty: ignore[incompatible-attribute-override]
 
 
 def test_events_can_extend_events() -> None:
@@ -85,7 +85,7 @@ def test_level_defaults_to_info_and_is_declared_once() -> None:
 def test_level_must_be_a_positive_int(level: object) -> None:
     with pytest.raises(TypeError, match="level"):
 
-        class Bad(Event, name="test.bad", level=level):  # type: ignore[arg-type]
+        class Bad(Event, name="test.bad", level=level):  # ty: ignore[invalid-argument-type]
             pass
 
 
@@ -114,14 +114,14 @@ def test_abstract_events_cannot_be_logged() -> None:
 def test_abstract_events_have_no_name() -> None:
     with pytest.raises(TypeError, match="no name"):
 
-        class Named(Event, abstract=True, name="x.y"):  # pyright: ignore[reportUnusedClass]
+        class Named(Event, abstract=True, name="x.y"):
             pass
 
 
 def test_granularity_must_be_a_member() -> None:
     with pytest.raises(TypeError, match="granularity"):
 
-        class Odd(Event, name="x.odd", granularity=2):  # type: ignore[arg-type]
+        class Odd(Event, name="x.odd", granularity=2):  # ty: ignore[invalid-argument-type]
             pass
 
 

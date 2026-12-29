@@ -23,8 +23,7 @@ fix:
     uv run ruff format .
 
 typecheck:
-    uv run mypy
-    uv run pyright
+    uv run ty check --error-on-warning
 
 test *args:
     uv run pytest {{ args }}
@@ -48,9 +47,10 @@ skills:
     for skill in src/storylog/skills/*/; do uvx --from "{{ skills_ref }}" skills-ref validate "$skill"; done
 
 # The hook manifest people use, validated, and its storylog-check hook run on this repository.
+# `uv run` puts this environment's storylog on the PATH for the hook.
 hooks:
-    uv run --with pre-commit pre-commit validate-manifest .pre-commit-hooks.yaml
-    uv run --with pre-commit pre-commit try-repo . storylog-check --all-files
+    uv run prek validate-manifest .pre-commit-hooks.yaml
+    uv run prek try-repo . storylog-check --all-files
 
 # The workflows and the action, checked by actionlint and zizmor.
 workflows:

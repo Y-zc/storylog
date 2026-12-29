@@ -5,9 +5,9 @@
 The tools are declared in `mise.toml`: uv, just and prek. With mise, `mise install` gets them at the right versions; without it, install them yourself. Python comes from uv.
 
 ```sh
-uv sync          # the environment, with the dev dependencies
-prek install     # git hooks: fast checks on commit, types and tests on push
-just             # lint, types, tests, docs snippets
+uv sync                        # the environment, with the dev dependencies
+prek install --prepare-hooks   # git hooks: fast checks on commit, types and tests on push
+just                           # lint, types, tests, docs snippets
 ```
 
 ## Commands
@@ -16,7 +16,7 @@ Every command is a just recipe. The git hooks and CI run the same recipes, so a 
 
 | Recipe | What it does |
 | --- | --- |
-| `just` / `just check` | ruff, mypy, pyright, pytest, docs snippets |
+| `just` / `just check` | ruff, ty, pytest, docs snippets |
 | `just ci` | everything CI runs: also the docs build, the skills validator, the shipped hooks, the workflow linters, the package smoke test and the demo's checks |
 | `just fix` | let ruff fix what it can |
 | `just test -k retries` | pytest, with any arguments |

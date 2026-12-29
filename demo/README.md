@@ -60,7 +60,7 @@ To run the pieces by hand, in three terminals: `uv run docflow api`, `uv run doc
 ## Check it
 
 ```text
-just check                    # ruff, mypy, pyright, storylog check and catalog, pytest
+just check                    # ruff, ty, storylog check and catalog, pytest
 just test -m "not end_to_end" # the tests without starting processes
 ```
 

@@ -16,7 +16,7 @@ dependencies = [
 docflow = "docflow.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=8.3", "ruff>=0.6", "mypy>=1.11", "pyright>=1.1.414"]
+dev = ["pytest>=8.3", "ruff>=0.6", "ty>=1.5.0"]
 
 [build-system]
 requires = ["uv_build>=0.14,<0.15"]
@@ -57,16 +57,11 @@ line-length = 100
 target-version = "py312"
 
 [tool.ruff.lint]
-select = ["B", "C4", "E", "F", "I", "N", "PIE", "PT", "RET", "RUF", "SIM", "UP", "W"]
+select = ["ANN", "B", "C4", "E", "F", "I", "N", "PIE", "PT", "RET", "RUF", "SIM", "UP", "W"]
+ignore = ["ANN401"]  # Any is allowed where it is written out
 
-[tool.mypy]
-strict = true
-warn_unused_ignores = true
-files = ["src", "tests"]
-
-[tool.pyright]
+[tool.ty.src]
 include = ["src", "tests"]
-typeCheckingMode = "strict"
-reportUnnecessaryTypeIgnoreComment = true
-venvPath = "."
-venv = ".venv"
+
+[tool.ty.rules]
+unused-ignore-comment = "error"

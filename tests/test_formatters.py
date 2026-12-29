@@ -22,7 +22,7 @@ from storylog import (
     get_logger,
 )
 from storylog.formatters import FORMAT_VARIABLE, HANDLER_NAME
-from storylog.parse import _text_record  # pyright: ignore[reportPrivateUsage]
+from storylog.parse import _text_record
 
 
 class Shade(Enum):
