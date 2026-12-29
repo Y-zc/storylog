@@ -16,13 +16,13 @@ from storylog.event import Event, is_abstract
 from storylog.flows import (
     Flow,
     Rule,
-    _Count,  # pyright: ignore[reportPrivateUsage]
-    _End,  # pyright: ignore[reportPrivateUsage]
-    _Init,  # pyright: ignore[reportPrivateUsage]
-    _NotCoexistence,  # pyright: ignore[reportPrivateUsage]
-    _Precedence,  # pyright: ignore[reportPrivateUsage]
-    _Response,  # pyright: ignore[reportPrivateUsage]
-    _Succession,  # pyright: ignore[reportPrivateUsage]
+    _Count,
+    _End,
+    _Init,
+    _NotCoexistence,
+    _Precedence,
+    _Response,
+    _Succession,
 )
 from storylog.registry import EventRegistry
 from storylog.schema import FieldSpec, describe

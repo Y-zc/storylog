@@ -40,7 +40,7 @@ def test_object_type_and_alias() -> None:
 )
 def test_rejects_bad_object_types_and_aliases(kwargs: dict[str, str]) -> None:
     with pytest.raises(ValueError, match=r"object_type|alias"):
-        Dimension("error_type", **kwargs)  # type: ignore[arg-type]
+        Dimension("error_type", **kwargs)  # ty: ignore[invalid-argument-type]
 
 
 def test_dimension_of() -> None:

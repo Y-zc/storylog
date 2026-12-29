@@ -68,12 +68,12 @@ class Event(Structured):
             msg = f"{cls.__qualname__}: give the event a name, or declare it abstract=True"
             raise TypeError(msg)
         if level is not None:
-            if isinstance(level, bool) or not isinstance(level, int) or level <= 0:  # pyright: ignore[reportUnnecessaryIsInstance]
+            if isinstance(level, bool) or not isinstance(level, int) or level <= 0:
                 msg = f"{cls.__qualname__}: level must be a positive int such as logging.WARNING"
                 raise TypeError(msg)
             cls.level = level
         if granularity is not None:
-            if not isinstance(granularity, Granularity):  # pyright: ignore[reportUnnecessaryIsInstance]
+            if not isinstance(granularity, Granularity):
                 msg = f"{cls.__qualname__}: granularity must be a Granularity member"
                 raise TypeError(msg)
             cls.granularity = granularity

@@ -183,4 +183,4 @@ def test_each_format_can_be_required() -> None:
     as_text = list(EventParser(registry, log_format="text").read([json_line, text_line]))
     assert [type(item).__name__ for item in as_json] == ["LoggedEvent", "Mismatch"]
     assert [type(item).__name__ for item in as_text] == ["Mismatch", "LoggedEvent"]
-    assert (as_json[1].reason, as_text[0].reason) == ("not JSON", "not a text record")  # type: ignore[union-attr]
+    assert (as_json[1].reason, as_text[0].reason) == ("not JSON", "not a text record")  # ty: ignore[missing-union-attribute]

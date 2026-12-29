@@ -16,8 +16,7 @@ fix:
     uv run ruff format .
 
 typecheck:
-    uv run mypy
-    uv run pyright
+    uv run ty check --error-on-warning
 
 # Every logger call logs a known event, and the committed catalog is current.
 taxonomy:

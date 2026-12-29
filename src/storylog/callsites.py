@@ -6,7 +6,7 @@ import ast
 import importlib.util
 import logging
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -182,7 +182,7 @@ def _built_names(scope: ast.AST) -> dict[str, str | None]:
 
     for node in _own_nodes(scope):
         value: ast.expr | None = None
-        targets: list[ast.expr] = []
+        targets: Sequence[ast.expr] = []
         if isinstance(node, ast.Assign):
             value, targets = node.value, node.targets
         elif isinstance(node, ast.AnnAssign | ast.NamedExpr):

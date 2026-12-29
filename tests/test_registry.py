@@ -83,7 +83,7 @@ def test_describe_unwraps_optional_dimensions() -> None:
 
 def test_describe_reports_unresolvable_hints() -> None:
     class Forward(Event, name="test.forward"):
-        order_id: "NotDefinedAnywhere"  # type: ignore[name-defined]  # noqa: F821
+        order_id: "NotDefinedAnywhere"  # noqa: F821  # ty: ignore[unresolved-reference]
 
     with pytest.raises(SchemaError, match="NotDefinedAnywhere"):
         describe(Forward)

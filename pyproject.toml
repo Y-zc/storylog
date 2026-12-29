@@ -25,13 +25,12 @@ storylog = "storylog.pytest_plugin"
 dev = [
     "fastapi>=0.168.3",
     "httpx2>=2.18.1",
-    "mypy>=1.11",
     "pydantic>=2.7",
-    "pyright>=1.1.414",
     "pytest>=8.3",
     "pyyaml>=6.0.5",
     "ruff>=0.6",
     "stamina>=26.2.0",
+    "ty>=1.5.0",
     "types-pyyaml>=6.0.12.20261220",
 ]
 docs = [
@@ -47,21 +46,16 @@ testpaths = ["tests"]
 pythonpath = ["examples", "tests/fixtures", "tests/usage", "tests/usage/quickstart", "scripts"]
 addopts = ["-ra", "--strict-markers", "-p", "pytester"]
 
-[tool.mypy]
-strict = true
-warn_unused_ignores = true
-files = ["src", "examples", "tests", "scripts"]
-exclude = ["tests/fixtures/"]
-mypy_path = ["examples", "tests/usage", "tests/usage/quickstart", "scripts"]
-
-[tool.pyright]
+[tool.ty.src]
 include = ["src", "examples", "tests", "scripts"]
 exclude = ["tests/fixtures"]
-extraPaths = ["examples", "tests/usage", "tests/usage/quickstart", "scripts"]
-typeCheckingMode = "strict"
-reportUnnecessaryTypeIgnoreComment = true
-venvPath = "."
-venv = ".venv"
+
+[tool.ty.environment]
+extra-paths = ["examples", "tests/usage", "tests/usage/quickstart", "scripts"]
+
+[tool.ty.rules]
+# tests/typing marks the errors users must get: one that is no longer caught fails here.
+unused-ignore-comment = "error"
 
 [tool.ruff]
 line-length = 100
@@ -70,18 +64,19 @@ extend-exclude = ["docs", "src/storylog/skills"]
 target-version = "py312"
 
 [tool.ruff.lint]
-select = ["B", "C4", "E", "F", "I", "N", "PIE", "PT", "RET", "RUF", "SIM", "UP", "W"]
+select = ["ANN", "B", "C4", "E", "F", "I", "N", "PIE", "PT", "RET", "RUF", "SIM", "UP", "W"]
+ignore = ["ANN401"]  # Any is allowed where it is written out
 
 [tool.ruff.lint.isort]
 known-first-party = ["myapp"]  # the quick start's application, in tests/usage/quickstart
 
 [tool.ruff.lint.per-file-ignores]
 # The broken fixture package exists to trip the checks.
-"tests/fixtures/**" = ["B", "E402", "E501", "RUF", "UP"]
+"tests/fixtures/**" = ["ANN", "B", "E402", "E501", "RUF", "UP"]
 
 [tool.storylog]
 # Dogfooding: `storylog check` in this repository checks the shop example, and the
-# repository's pre-commit hook and CI run exactly that.
+# repository's git hook and CI run exactly that.
 package = "shop"
 taxonomy = "shop.telemetry"
 pythonpath = ["examples"]

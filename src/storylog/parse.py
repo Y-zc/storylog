@@ -222,7 +222,7 @@ class EventParser:
                 return "not JSON"
             if not isinstance(loaded, dict):
                 return "not a JSON object"
-            return loaded  # pyright: ignore[reportUnknownVariableType]
+            return loaded
         if line[:1].isspace():
             return None  # an indented line continues the text record above it
         record = _text_record(line, self._message_key, self._time_key)
@@ -303,4 +303,4 @@ def _load_object(line: str | bytes) -> dict[str, object]:
     if not isinstance(record, dict):
         msg = "a JSON log line must be an object"
         raise TypeError(msg)
-    return record  # pyright: ignore[reportUnknownVariableType]
+    return record
